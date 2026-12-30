@@ -2,7 +2,10 @@ import React, { useCallback, useState } from 'react';
 import {
   Alert,
   FlatList,
+  Modal,
   Pressable,
+  ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -11,23 +14,50 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useApp } from '@/contexts/AppContext';
-import { type ChatRow, deleteChat, listChats, toggleChatPin } from '@/db/queries';
+import {
+  type ChatRow,
+  deleteChat,
+  listChats,
+  listMessages,
+  type SearchModeId,
+  toggleChatPin,
+  updateChatTitle,
+} from '@/db/queries';
 import { getSearchMode } from '@/ai/groups';
+
+const FILTER_MODES: Array<SearchModeId | 'all'> = [
+  'all',
+  'web',
+  'extreme',
+  'chat',
+  'code',
+  'github',
+  'stocks',
+  'crypto',
+  'memory',
+  'mcp',
+];
 
 export default function HistoryScreen() {
   const { colors } = useApp();
   const [chats, setChats] = useState<ChatRow[]>([]);
   const [query, setQuery] = useState('');
+  const [modeFilter, setModeFilter] = useState<SearchModeId | 'all'>('all');
+  const [renameTarget, setRenameTarget] = useState<ChatRow | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
 
-  const load = useCallback(async (q = query) => {
-    const rows = await listChats(undefined, q);
-    setChats(rows);
-  }, [query]);
+  const load = useCallback(
+    async (q = query, mf = modeFilter) => {
+      const rows = await listChats(undefined, q, mf);
+      setChats(rows);
+    },
+    [modeFilter, query],
+  );
 
   useFocusEffect(
     useCallback(() => {
-      void load(query);
-    }, [load, query]),
+      void load(query, modeFilter);
+    }, [load, modeFilter, query]),
   );
 
   const handleDelete = (item: ChatRow) => {
@@ -44,6 +74,18 @@ export default function HistoryScreen() {
     ]);
   };
 
+  const handleExport = async (item: ChatRow) => {
+    const msgs = await listMessages(item.id);
+    const md = [
+      `# ${item.title}`,
+      '',
+      ...msgs.map((m) =>
+        m.role === 'user' ? `## You\n\n${m.content}\n` : `## DeepLens (${m.model || item.model})\n\n${m.content}\n`,
+      ),
+    ].join('\n---\n\n');
+    await Share.share({ message: md, title: `${item.title}.md` });
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View
@@ -57,7 +99,7 @@ export default function HistoryScreen() {
           value={query}
           onChangeText={(text) => {
             setQuery(text);
-            void load(text);
+            void load(text, modeFilter);
           }}
           placeholder="Search SQLite chat history..."
           placeholderTextColor={colors.textMuted}
@@ -67,13 +109,51 @@ export default function HistoryScreen() {
           <Pressable
             onPress={() => {
               setQuery('');
-              void load('');
+              void load('', modeFilter);
             }}
           >
             <Ionicons name="close-circle" size={16} color={colors.textMuted} />
           </Pressable>
         ) : null}
       </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ maxHeight: 38 }}
+        contentContainerStyle={styles.filterRow}
+      >
+        {FILTER_MODES.map((m) => {
+          const active = modeFilter === m;
+          return (
+            <Pressable
+              key={m}
+              onPress={() => {
+                setModeFilter(m);
+                void load(query, m);
+              }}
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor: active ? colors.accent : colors.surface,
+                  borderColor: active ? colors.accent : colors.border,
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '600',
+                  color: active ? colors.accentText : colors.textSecondary,
+                  textTransform: 'capitalize',
+                }}
+              >
+                {m}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
 
       <FlatList
         data={chats}
@@ -82,8 +162,8 @@ export default function HistoryScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Ionicons name="chatbubbles-outline" size={36} color={colors.textMuted} />
-            <Text style={{ color: colors.textMuted, fontSize: 14 }}>
-              No saved searches yet. Everything is stored locally in SQLite.
+            <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: 'center' }}>
+              No saved searches match. Everything is stored locally in SQLite.
             </Text>
           </View>
         }
@@ -123,6 +203,23 @@ export default function HistoryScreen() {
 
               <View style={styles.actions}>
                 <Pressable
+                  onPress={() => {
+                    setRenameTarget(item);
+                    setRenameDraft(item.title);
+                  }}
+                  style={styles.actionBtn}
+                >
+                  <Ionicons name="pencil-outline" size={16} color={colors.textMuted} />
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    void handleExport(item);
+                  }}
+                  style={styles.actionBtn}
+                >
+                  <Ionicons name="share-outline" size={16} color={colors.textMuted} />
+                </Pressable>
+                <Pressable
                   onPress={async () => {
                     await toggleChatPin(item.id, item.is_pinned !== 1);
                     await load();
@@ -131,18 +228,60 @@ export default function HistoryScreen() {
                 >
                   <Ionicons
                     name={item.is_pinned === 1 ? 'pin' : 'pin-outline'}
-                    size={18}
+                    size={16}
                     color={item.is_pinned === 1 ? colors.warning : colors.textMuted}
                   />
                 </Pressable>
                 <Pressable onPress={() => handleDelete(item)} style={styles.actionBtn}>
-                  <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
                 </Pressable>
               </View>
             </Pressable>
           );
         }}
       />
+
+      <Modal
+        visible={renameTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRenameTarget(null)}
+      >
+        <Pressable
+          style={[styles.backdrop, { backgroundColor: colors.overlay }]}
+          onPress={() => setRenameTarget(null)}
+        >
+          <Pressable
+            style={[styles.modal, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => {}}
+          >
+            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>Rename Chat</Text>
+            <TextInput
+              value={renameDraft}
+              onChangeText={setRenameDraft}
+              style={[styles.renameInput, { color: colors.text, borderColor: colors.border }]}
+              autoFocus
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+              <Pressable onPress={() => setRenameTarget(null)} style={{ padding: 8 }}>
+                <Text style={{ color: colors.textMuted }}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={async () => {
+                  if (renameTarget && renameDraft.trim()) {
+                    await updateChatTitle(renameTarget.id, renameDraft.trim());
+                    await load();
+                  }
+                  setRenameTarget(null);
+                }}
+                style={[styles.saveBtn, { backgroundColor: colors.accent }]}
+              >
+                <Text style={{ color: colors.accentText, fontWeight: '700' }}>Save</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -154,13 +293,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     margin: 14,
+    marginBottom: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 12,
     borderWidth: 1,
   },
   searchInput: { flex: 1, fontSize: 14 },
-  list: { paddingHorizontal: 14, paddingBottom: 24, gap: 10 },
+  filterRow: { paddingHorizontal: 14, gap: 6, paddingBottom: 8, alignItems: 'center' },
+  filterChip: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 14, borderWidth: 1 },
+  list: { paddingHorizontal: 14, paddingBottom: 24, paddingTop: 4, gap: 10 },
   empty: { alignItems: 'center', justifyContent: 'center', paddingTop: 64, gap: 10, paddingHorizontal: 24 },
   card: {
     flexDirection: 'row',
@@ -169,13 +311,17 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    gap: 8,
+    gap: 6,
   },
   cardLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   iconBox: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   title: { fontSize: 14, fontWeight: '600', flex: 1 },
   meta: { fontSize: 11, marginTop: 2 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  actionBtn: { padding: 6 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 1 },
+  actionBtn: { padding: 5 },
+  backdrop: { flex: 1, justifyContent: 'center', padding: 24 },
+  modal: { borderRadius: 14, borderWidth: 1, padding: 16, gap: 12 },
+  renameInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14 },
+  saveBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
 });

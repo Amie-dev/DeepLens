@@ -123,7 +123,7 @@ export async function runTrendingMedia(type: 'movie' | 'tv', keys: ApiKeysMap): 
 export async function runPlaceSearch(query: string): Promise<SourceItem[]> {
   const res = await fetch(
     `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5`,
-    { headers: { 'User-Agent': 'SciraMobile/1.0' } },
+    { headers: { 'User-Agent': 'DeepLens/1.0' } },
   );
   if (!res.ok) return [];
   const data = (await res.json()) as Array<{

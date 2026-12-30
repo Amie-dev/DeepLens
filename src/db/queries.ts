@@ -102,20 +102,29 @@ async function resolveDb(db?: SQLiteDatabase): Promise<SQLiteDatabase> {
 
 // ── Chats ─────────────────────────────────────────────────────────────────────
 
-export async function listChats(db?: SQLiteDatabase, search?: string): Promise<ChatRow[]> {
+export async function listChats(
+  db?: SQLiteDatabase,
+  search?: string,
+  modeFilter?: SearchModeId | 'all',
+): Promise<ChatRow[]> {
   const d = await resolveDb(db);
+  const conditions: string[] = [];
+  const params: (string | number)[] = [];
+
+  if (modeFilter && modeFilter !== 'all') {
+    conditions.push('mode = ?');
+    params.push(modeFilter);
+  }
   if (search && search.trim()) {
     const pattern = `%${search.trim()}%`;
-    return d.getAllAsync<ChatRow>(
-      `SELECT * FROM chats
-       WHERE title LIKE ? OR id IN (SELECT chat_id FROM messages WHERE content LIKE ?)
-       ORDER BY is_pinned DESC, updated_at DESC`,
-      pattern,
-      pattern,
-    );
+    conditions.push('(title LIKE ? OR id IN (SELECT chat_id FROM messages WHERE content LIKE ?))');
+    params.push(pattern, pattern);
   }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
   return d.getAllAsync<ChatRow>(
-    'SELECT * FROM chats ORDER BY is_pinned DESC, updated_at DESC LIMIT 200',
+    `SELECT * FROM chats ${whereClause} ORDER BY is_pinned DESC, updated_at DESC LIMIT 200`,
+    ...params,
   );
 }
 
@@ -285,9 +294,24 @@ export async function saveCustomInstructions(
 
 // ── Memories ──────────────────────────────────────────────────────────────────
 
-export async function listMemories(db?: SQLiteDatabase): Promise<MemoryRow[]> {
+export async function listMemories(db?: SQLiteDatabase, category?: string): Promise<MemoryRow[]> {
   const d = await resolveDb(db);
+  if (category && category !== 'all') {
+    return d.getAllAsync<MemoryRow>(
+      'SELECT * FROM memories WHERE category = ? ORDER BY updated_at DESC',
+      category,
+    );
+  }
   return d.getAllAsync<MemoryRow>('SELECT * FROM memories ORDER BY updated_at DESC');
+}
+
+function toFtsQuery(raw: string): string {
+  const terms = raw
+    .trim()
+    .split(/[^a-zA-Z0-9]+/)
+    .filter((t) => t.length > 1)
+    .slice(0, 8);
+  return terms.map((t) => `"${t}"*`).join(' OR ');
 }
 
 export async function searchMemoriesDb(query: string, limit = 10, db?: SQLiteDatabase): Promise<MemoryRow[]> {
@@ -296,6 +320,26 @@ export async function searchMemoriesDb(query: string, limit = 10, db?: SQLiteDat
   if (!trimmed) {
     return d.getAllAsync<MemoryRow>('SELECT * FROM memories ORDER BY updated_at DESC LIMIT ?', limit);
   }
+
+  // Prefer FTS5 BM25 ranked search when available
+  const ftsQuery = toFtsQuery(trimmed);
+  if (ftsQuery) {
+    try {
+      const ftsRows = await d.getAllAsync<MemoryRow>(
+        `SELECT m.* FROM memories m
+         JOIN memories_fts fts ON m.rowid = fts.rowid
+         WHERE memories_fts MATCH ?
+         ORDER BY bm25(memories_fts), m.updated_at DESC
+         LIMIT ?`,
+        ftsQuery,
+        limit,
+      );
+      if (ftsRows.length > 0) return ftsRows;
+    } catch {
+      // Fallback to LIKE below
+    }
+  }
+
   const tokens = trimmed.split(/\s+/).filter((t) => t.length > 1).slice(0, 6);
   if (tokens.length === 0) {
     return d.getAllAsync<MemoryRow>('SELECT * FROM memories ORDER BY updated_at DESC LIMIT ?', limit);
@@ -315,17 +359,42 @@ export async function addMemoryDb(
   db?: SQLiteDatabase,
 ): Promise<MemoryRow> {
   const d = await resolveDb(db);
+  const trimmed = content.trim();
+  // Deduplicate exact case-insensitive matches locally
+  const existing = await d.getFirstAsync<MemoryRow>(
+    'SELECT * FROM memories WHERE LOWER(TRIM(content)) = LOWER(?) LIMIT 1',
+    trimmed,
+  );
+  if (existing) {
+    return existing;
+  }
   const now = Date.now();
   const id = generateLocalId('mem');
   await d.runAsync(
     'INSERT INTO memories (id, content, category, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
     id,
-    content.trim(),
+    trimmed,
     category,
     now,
     now,
   );
-  return { id, content: content.trim(), category, created_at: now, updated_at: now };
+  return { id, content: trimmed, category, created_at: now, updated_at: now };
+}
+
+export async function updateMemoryDb(
+  id: string,
+  content: string,
+  category: string,
+  db?: SQLiteDatabase,
+): Promise<void> {
+  const d = await resolveDb(db);
+  await d.runAsync(
+    'UPDATE memories SET content = ?, category = ?, updated_at = ? WHERE id = ?',
+    content.trim(),
+    category.trim() || 'general',
+    Date.now(),
+    id,
+  );
 }
 
 export async function deleteMemoryDb(id: string, db?: SQLiteDatabase): Promise<void> {
@@ -451,6 +520,35 @@ export async function saveMcpServer(
 export async function toggleMcpServer(id: string, enabled: boolean, db?: SQLiteDatabase): Promise<void> {
   const d = await resolveDb(db);
   await d.runAsync('UPDATE mcp_servers SET is_enabled = ?, updated_at = ? WHERE id = ?', enabled ? 1 : 0, Date.now(), id);
+}
+
+export async function updateMcpServerTestStatus(
+  id: string,
+  lastError: string | null,
+  db?: SQLiteDatabase,
+): Promise<void> {
+  const d = await resolveDb(db);
+  await d.runAsync(
+    'UPDATE mcp_servers SET last_tested_at = ?, last_error = ?, updated_at = ? WHERE id = ?',
+    Date.now(),
+    lastError,
+    Date.now(),
+    id,
+  );
+}
+
+export async function updateMcpDisabledTools(
+  id: string,
+  disabledTools: string[],
+  db?: SQLiteDatabase,
+): Promise<void> {
+  const d = await resolveDb(db);
+  await d.runAsync(
+    'UPDATE mcp_servers SET disabled_tools_json = ?, updated_at = ? WHERE id = ?',
+    JSON.stringify(disabledTools),
+    Date.now(),
+    id,
+  );
 }
 
 export async function deleteMcpServer(id: string, db?: SQLiteDatabase): Promise<void> {

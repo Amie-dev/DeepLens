@@ -10,7 +10,7 @@ export async function runStockChart(symbol: string): Promise<{
   const ticker = symbol.trim().toUpperCase();
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=1mo&interval=1d`;
   const res = await fetch(url, {
-    headers: { 'User-Agent': 'SciraMobile/1.0' },
+    headers: { 'User-Agent': 'DeepLens/1.0' },
   });
   if (!res.ok) {
     throw new Error(`Stock lookup failed for ${ticker} (${res.status})`);
@@ -130,7 +130,7 @@ export async function runNearbyPlaces(
   const q = `${placeType} near ${location}`;
   const res = await fetch(
     `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=6`,
-    { headers: { 'User-Agent': 'SciraMobile/1.0' } },
+    { headers: { 'User-Agent': 'DeepLens/1.0' } },
   );
   if (!res.ok) return [];
   const data = (await res.json()) as Array<{

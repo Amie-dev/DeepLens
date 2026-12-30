@@ -25,7 +25,7 @@ export function createOpenRouterChatModel({
     temperature,
     maxTokens,
     siteUrl: 'https://scira.ai',
-    siteName: 'Scira Mobile',
+    siteName: 'DeepLens',
   });
 }
 
@@ -122,7 +122,7 @@ async function fetchOpenRouterOnce({
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
       'HTTP-Referer': 'https://scira.ai',
-      'X-Title': 'Scira Mobile',
+      'X-Title': 'DeepLens',
     },
     body: JSON.stringify({ ...bodyBase, model }),
     signal,

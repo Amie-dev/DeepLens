@@ -90,7 +90,7 @@ export async function runExtremeSearchGraph(params: RunExtremeSearchParams): Pro
       });
 
       const currentYear = new Date().getFullYear();
-      const prompt = `You are Scira Extreme Search's research planner.
+      const prompt = `You are DeepLens Extreme Search's research planner.
 Break down the user's question into a focused research plan with 3-4 concrete web search queries.
 Include temporal context (${currentYear}) where appropriate.
 

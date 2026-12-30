@@ -1,18 +1,18 @@
 {
   "expo": {
-    "name": "Scira",
-    "slug": "scira-mobile",
-    "scheme": "scira",
+    "name": "DeepLens",
+    "slug": "deeplens",
+    "scheme": "deeplens",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.scira.mobile"
+      "bundleIdentifier": "app.deeplens.mobile"
     },
     "android": {
-      "package": "app.scira.mobile",
+      "package": "app.deeplens.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#09090B",
         "foregroundImage": "./assets/android-icon-foreground.png",

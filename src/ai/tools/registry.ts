@@ -28,6 +28,7 @@ import {
   runYouTubeTranscript,
   searchAttachedFiles,
 } from './extra-tools';
+import { deleteMemoryDb, searchMemoriesDb, updateMemoryDb } from '@/db/queries';
 import { runCodeInterpreter, runNearbyPlaces, runStockChart } from './code-runner';
 
 export interface ToolRuntimeContext {
@@ -488,13 +489,14 @@ export function buildToolsForMode(ctx: ToolRuntimeContext): StructuredToolInterf
         async ({ query }) => {
           const id = makeId('mem');
           ctx.onToolEvent?.({ id, toolName: 'search_memories', status: 'running', query });
-          const res = await runSearchMemories(query);
-          ctx.onToolEvent?.({ id, toolName: 'search_memories', status: 'completed', query, summary: 'Searched local memory' });
-          return res;
+          const rows = await searchMemoriesDb(query, 10);
+          ctx.onToolEvent?.({ id, toolName: 'search_memories', status: 'completed', query, summary: `Found ${rows.length} memory(s)` });
+          if (rows.length === 0) return 'No matching memories found in local SQLite store.';
+          return rows.map((r) => `- (id: ${r.id}) [${r.category}] ${r.content}`).join('\n');
         },
         {
           name: 'search_memories',
-          description: 'Search the user’s personal local SQLite memories.',
+          description: 'Search the user’s personal local SQLite memories (FTS5 ranked).',
           schema: z.object({ query: z.string() }),
         },
       ),
@@ -518,6 +520,48 @@ export function buildToolsForMode(ctx: ToolRuntimeContext): StructuredToolInterf
             content: z.string(),
             category: z.string().optional(),
           }),
+        },
+      ),
+    );
+  }
+
+  if (enabled.has('update_memory')) {
+    tools.push(
+      tool(
+        async ({ memoryId, content, category }) => {
+          const id = makeId('updm');
+          ctx.onToolEvent?.({ id, toolName: 'update_memory', status: 'running', query: memoryId });
+          await updateMemoryDb(memoryId, content, category || 'general');
+          ctx.onToolEvent?.({ id, toolName: 'update_memory', status: 'completed', summary: 'Updated local memory' });
+          return `Updated memory ${memoryId}.`;
+        },
+        {
+          name: 'update_memory',
+          description: 'Update an existing local SQLite memory by its id.',
+          schema: z.object({
+            memoryId: z.string(),
+            content: z.string(),
+            category: z.string().optional(),
+          }),
+        },
+      ),
+    );
+  }
+
+  if (enabled.has('delete_memory')) {
+    tools.push(
+      tool(
+        async ({ memoryId }) => {
+          const id = makeId('delm');
+          ctx.onToolEvent?.({ id, toolName: 'delete_memory', status: 'running', query: memoryId });
+          await deleteMemoryDb(memoryId);
+          ctx.onToolEvent?.({ id, toolName: 'delete_memory', status: 'completed', summary: 'Deleted local memory' });
+          return `Deleted memory ${memoryId}.`;
+        },
+        {
+          name: 'delete_memory',
+          description: 'Delete a local SQLite memory by its id.',
+          schema: z.object({ memoryId: z.string() }),
         },
       ),
     );

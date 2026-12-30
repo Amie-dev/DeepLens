@@ -53,19 +53,22 @@ export default function SettingsScreen() {
   const [ciContent, setCiContent] = useState('');
   const [ciEnabled, setCiEnabled] = useState(true);
   const [autoRouter, setAutoRouter] = useState(false);
+  const [autoMemory, setAutoMemory] = useState(true);
   const [modelPickerTarget, setModelPickerTarget] = useState<'default' | 'extreme' | null>(null);
 
   const load = useCallback(async () => {
-    const [storedKeys, ci, ar] = await Promise.all([
+    const [storedKeys, ci, ar, am] = await Promise.all([
       getAllApiKeys(),
       getCustomInstructions(),
       getPreference<boolean>('auto_router_enabled', false),
+      getPreference<boolean>('auto_memory_enabled', true),
     ]);
     setKeys(storedKeys);
     setDrafts(storedKeys);
     setCiContent(ci.content);
     setCiEnabled(ci.enabled);
     setAutoRouter(ar);
+    setAutoMemory(am);
     await refreshKeyStatus();
   }, [refreshKeyStatus]);
 
@@ -164,6 +167,22 @@ export default function SettingsScreen() {
             onValueChange={async (v) => {
               setAutoRouter(v);
               await setPreference('auto_router_enabled', v);
+            }}
+          />
+        </View>
+        <View style={[styles.divider, { backgroundColor: colors.borderSubtle }]} />
+        <View style={styles.prefRow}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={[styles.prefLabel, { color: colors.text }]}>Auto-Memory (SQLite FTS5)</Text>
+            <Text style={{ fontSize: 11, color: colors.textMuted }}>
+              Automatically recalls relevant local memories in every chat mode
+            </Text>
+          </View>
+          <Switch
+            value={autoMemory}
+            onValueChange={async (v) => {
+              setAutoMemory(v);
+              await setPreference('auto_memory_enabled', v);
             }}
           />
         </View>

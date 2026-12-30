@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const CREATE_TABLES_SQL = `
 PRAGMA journal_mode = WAL;
@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS chats (
   id TEXT PRIMARY KEY NOT NULL,
   title TEXT NOT NULL DEFAULT 'New Search',
   mode TEXT NOT NULL DEFAULT 'web',
-  model TEXT NOT NULL DEFAULT 'openai/gpt-4.1-mini',
+  model TEXT NOT NULL DEFAULT 'nvidia/nemotron-3.5-lightning:free',
   is_pinned INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
@@ -104,4 +104,28 @@ CREATE TABLE IF NOT EXISTS api_key_meta (
   last_test_ok INTEGER,
   updated_at INTEGER NOT NULL
 );
+`;
+
+export const CREATE_MEMORIES_FTS_SQL = `
+CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
+  content,
+  category,
+  content='memories',
+  content_rowid='rowid'
+);
+
+CREATE TRIGGER IF NOT EXISTS memories_ai AFTER INSERT ON memories BEGIN
+  INSERT INTO memories_fts(rowid, content, category) VALUES (new.rowid, new.content, new.category);
+END;
+
+CREATE TRIGGER IF NOT EXISTS memories_ad AFTER DELETE ON memories BEGIN
+  INSERT INTO memories_fts(memories_fts, rowid, content, category) VALUES('delete', old.rowid, old.content, old.category);
+END;
+
+CREATE TRIGGER IF NOT EXISTS memories_au AFTER UPDATE ON memories BEGIN
+  INSERT INTO memories_fts(memories_fts, rowid, content, category) VALUES('delete', old.rowid, old.content, old.category);
+  INSERT INTO memories_fts(rowid, content, category) VALUES (new.rowid, new.content, new.category);
+END;
+
+INSERT INTO memories_fts(memories_fts) VALUES('rebuild');
 `;

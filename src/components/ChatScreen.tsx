@@ -90,7 +90,7 @@ export function ChatScreen({
   const headerHeight = useHeaderHeight();
 
   const [chatId, setChatId] = useState<string | null>(initialChatId ?? null);
-  const [chatTitle, setChatTitle] = useState<string>('Scira');
+  const [chatTitle, setChatTitle] = useState<string>('DeepLens');
   const [mode, setMode] = useState<SearchModeId>(initialMode ?? 'web');
   const [model, setModel] = useState<string>(defaultModel);
   const [messages, setMessages] = useState<UIMessage[]>([]);
@@ -202,7 +202,7 @@ export function ChatScreen({
   const handleNewChat = useCallback(() => {
     handleStop();
     setChatId(null);
-    setChatTitle('Scira');
+    setChatTitle('DeepLens');
     setMessages([]);
     setAttachedFiles([]);
     setAttachedImages([]);
@@ -253,7 +253,7 @@ export function ChatScreen({
       `# ${chatTitle}`,
       '',
       ...messages.map((m) =>
-        m.role === 'user' ? `## You\n\n${m.content}\n` : `## Scira (${m.model || model})\n\n${m.content}\n`,
+        m.role === 'user' ? `## You\n\n${m.content}\n` : `## DeepLens (${m.model || model})\n\n${m.content}\n`,
       ),
     ].join('\n---\n\n');
     await Share.share({ message: md, title: `${chatTitle}.md` });
@@ -730,7 +730,7 @@ export function ChatScreen({
         </View>
       ) : messages.length === 0 ? (
         <ScrollView contentContainerStyle={styles.emptyWrap} keyboardShouldPersistTaps="handled">
-          <Text style={[styles.heroTitle, { color: colors.text }]}>Scira</Text>
+          <Text style={[styles.heroTitle, { color: colors.text }]}>DeepLens</Text>
           <Text style={[styles.heroSub, { color: colors.textMuted }]}>
             Standalone AI Research • LangGraph • OpenRouter BYOK • SQLite
           </Text>

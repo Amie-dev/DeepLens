@@ -1,5 +1,5 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
-import { CREATE_TABLES_SQL, SCHEMA_VERSION } from './schema';
+import { CREATE_MEMORIES_FTS_SQL, CREATE_TABLES_SQL, SCHEMA_VERSION } from './schema';
 
 export const DATABASE_NAME = 'scira.db';
 
@@ -24,6 +24,14 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   await db.withTransactionAsync(async () => {
     if (currentVersion < 1) {
       await db.execAsync(CREATE_TABLES_SQL);
+    }
+    if (currentVersion < 2) {
+      // Enable FTS5 virtual table + sync triggers for ranked local memory recall
+      try {
+        await db.execAsync(CREATE_MEMORIES_FTS_SQL);
+      } catch {
+        // Gracefully fall back to LIKE search if platform SQLite build omits FTS5
+      }
     }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });

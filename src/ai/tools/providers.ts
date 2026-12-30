@@ -159,7 +159,7 @@ export async function runRedditSearch(query: string, keys: ApiKeysMap): Promise<
   try {
     const url = `https://www.reddit.com/search.json?q=${encodeURIComponent(query)}&sort=relevance&limit=8`;
     const res = await fetch(url, {
-      headers: { 'User-Agent': 'SciraMobile/1.0' },
+      headers: { 'User-Agent': 'DeepLens/1.0' },
     });
     if (res.ok) {
       const json = (await res.json()) as {

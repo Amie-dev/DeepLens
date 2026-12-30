@@ -19,6 +19,8 @@ import {
   type McpServerRow,
   saveMcpServer,
   toggleMcpServer,
+  updateMcpDisabledTools,
+  updateMcpServerTestStatus,
 } from '@/db/queries';
 import { deleteMcpServerSecret, setMcpServerSecret } from '@/security/keys';
 import { discoverMcpTools, type McpToolDefinition } from '@/ai/mcp-client';
@@ -75,6 +77,7 @@ export default function McpServersScreen() {
     setTestingId(server.id);
     try {
       const { tools } = await discoverMcpTools(server);
+      await updateMcpServerTestStatus(server.id, null);
       setDiscovered((prev) => ({
         ...prev,
         [server.id]: {
@@ -83,17 +86,38 @@ export default function McpServersScreen() {
           tools,
         },
       }));
+      await load();
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Connection failed.';
+      await updateMcpServerTestStatus(server.id, msg);
       setDiscovered((prev) => ({
         ...prev,
         [server.id]: {
           ok: false,
-          msg: err instanceof Error ? err.message : 'Connection failed.',
+          msg,
         },
       }));
+      await load();
     } finally {
       setTestingId(null);
     }
+  };
+
+  const handleToggleTool = async (server: McpServerRow, toolName: string, enable: boolean) => {
+    let disabled: string[] = [];
+    try {
+      disabled = JSON.parse(server.disabled_tools_json) as string[];
+    } catch {
+      disabled = [];
+    }
+    const set = new Set(disabled);
+    if (enable) {
+      set.delete(toolName);
+    } else {
+      set.add(toolName);
+    }
+    await updateMcpDisabledTools(server.id, Array.from(set));
+    await load();
   };
 
   return (
@@ -246,14 +270,50 @@ export default function McpServersScreen() {
               </View>
 
               {status && (
-                <View style={{ gap: 4 }}>
+                <View style={{ gap: 6 }}>
                   <Text style={{ fontSize: 12, color: status.ok ? colors.success : colors.danger }}>
                     {status.msg}
                   </Text>
                   {status.tools && status.tools.length > 0 && (
-                    <Text style={{ fontSize: 11, color: colors.textMuted }}>
-                      Tools: {status.tools.map((t) => t.name).join(', ')}
-                    </Text>
+                    <View style={{ gap: 4 }}>
+                      {status.tools.map((t) => {
+                        let disabled: string[] = [];
+                        try {
+                          disabled = JSON.parse(item.disabled_tools_json) as string[];
+                        } catch {
+                          disabled = [];
+                        }
+                        const isToolEnabled = !disabled.includes(t.name);
+                        return (
+                          <View
+                            key={t.name}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              paddingVertical: 2,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 12,
+                                color: isToolEnabled ? colors.text : colors.textMuted,
+                                flex: 1,
+                              }}
+                              numberOfLines={1}
+                            >
+                              {t.name}
+                            </Text>
+                            <Switch
+                              value={isToolEnabled}
+                              onValueChange={(v) => {
+                                void handleToggleTool(item, t.name, v);
+                              }}
+                            />
+                          </View>
+                        );
+                      })}
+                    </View>
                   )}
                 </View>
               )}

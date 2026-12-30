@@ -1,4 +1,4 @@
-import { getCustomInstructions, getPreference, type SearchModeId } from '@/db/queries';
+import { getCustomInstructions, getPreference, searchMemoriesDb, type SearchModeId } from '@/db/queries';
 import { getAllApiKeys } from '@/security/keys';
 import { generateFollowUpQuestions, routeModelWithAutoRouter } from '@/ai/auto-router';
 import type { AttachedFileItem } from '@/ai/tools/extra-tools';
@@ -16,14 +16,36 @@ export interface RunSearchAgentParams {
 }
 
 export async function runSearchAgent(params: RunSearchAgentParams): Promise<void> {
-  const [keys, ci, autoRouterEnabled] = await Promise.all([
+  const [keys, ci, autoRouterEnabled, autoMemoryEnabled] = await Promise.all([
     getAllApiKeys(),
     getCustomInstructions(),
     getPreference<boolean>('auto_router_enabled', false),
+    getPreference<boolean>('auto_memory_enabled', true),
   ]);
-  const customInstructions = ci.enabled ? ci.content : undefined;
   const lastUser = [...params.history].reverse().find((m) => m.role === 'user');
   const userText = lastUser?.content || '';
+
+  // Auto-inject top relevant local SQLite FTS5 memories into every mode
+  let memoryContext = '';
+  if (autoMemoryEnabled) {
+    try {
+      const relevant = await searchMemoriesDb(userText, 5);
+      if (relevant.length > 0) {
+        memoryContext = `## SAVED LOCAL MEMORIES (ON-DEVICE SQLITE)\nUse these personal facts naturally when relevant:\n${relevant
+          .map((m) => `- [${m.category}] ${m.content}`)
+          .join('\n')}`;
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  const customInstructions = [
+    ci.enabled ? ci.content.trim() : '',
+    memoryContext,
+  ]
+    .filter(Boolean)
+    .join('\n\n') || undefined;
 
   let resolvedModel = params.model;
   if (autoRouterEnabled && keys.openrouter && userText) {
