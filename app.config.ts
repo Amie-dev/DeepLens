@@ -7,7 +7,7 @@ const APP_VARIANT = (process.env.APP_VARIANT ?? 'production') as AppVariant;
 const IS_DEV = APP_VARIANT === 'development';
 const IS_PREVIEW = APP_VARIANT === 'preview';
 
-const PROJECT_ID = process.env.EAS_PROJECT_ID;
+const PROJECT_ID = '674a5adc-46ea-462f-b01f-acec76a5294a';
 
 const getAppName = (): string => {
   if (IS_DEV) return 'DeepLens (dev)';
