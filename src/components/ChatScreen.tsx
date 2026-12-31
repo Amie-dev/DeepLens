@@ -730,6 +730,10 @@ export function ChatScreen({
         </View>
       ) : messages.length === 0 ? (
         <ScrollView contentContainerStyle={styles.emptyWrap} keyboardShouldPersistTaps="handled">
+          <Image
+            source={require('../../assets/icon.png')}
+            style={{ width: 64, height: 64, borderRadius: 16 }}
+          />
           <Text style={[styles.heroTitle, { color: colors.text }]}>DeepLens</Text>
           <Text style={[styles.heroSub, { color: colors.textMuted }]}>
             Standalone AI Research • LangGraph • OpenRouter BYOK • SQLite
