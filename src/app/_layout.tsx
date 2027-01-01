@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DATABASE_NAME, initializeDatabase } from '@/db/client';
 import { AppProvider, useApp } from '@/contexts/AppContext';
+import { IslandProvider } from '@/components/motion/DynamicIslandToast';
 
 function RootNavigator() {
   const { themeMode, colors } = useApp();
@@ -48,7 +49,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <SQLiteProvider databaseName={DATABASE_NAME} onInit={initializeDatabase}>
           <AppProvider>
-            <RootNavigator />
+            <IslandProvider>
+              <RootNavigator />
+            </IslandProvider>
           </AppProvider>
         </SQLiteProvider>
       </SafeAreaProvider>

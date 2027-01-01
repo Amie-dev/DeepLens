@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 14 },
   filterRow: { paddingHorizontal: 14, gap: 6, paddingBottom: 8, alignItems: 'center' },
   filterChip: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 14, borderWidth: 1 },
-  list: { paddingHorizontal: 14, paddingBottom: 24, paddingTop: 4, gap: 10 },
+  list: { paddingHorizontal: 14, paddingBottom: 100, paddingTop: 4, gap: 10 },
   empty: { alignItems: 'center', justifyContent: 'center', paddingTop: 64, gap: 10, paddingHorizontal: 24 },
   card: {
     flexDirection: 'row',

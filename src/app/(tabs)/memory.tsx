@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   },
   filterRow: { paddingHorizontal: 14, gap: 6, paddingBottom: 8, alignItems: 'center' },
   filterChip: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 14, borderWidth: 1 },
-  list: { paddingHorizontal: 14, gap: 10, paddingBottom: 24, paddingTop: 4 },
+  list: { paddingHorizontal: 14, gap: 10, paddingBottom: 100, paddingTop: 4 },
   empty: { alignItems: 'center', paddingTop: 40, gap: 10, paddingHorizontal: 32 },
   itemCard: {
     flexDirection: 'row',

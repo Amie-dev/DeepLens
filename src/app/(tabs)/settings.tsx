@@ -5,7 +5,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -30,6 +29,9 @@ import {
 } from '@/db/queries';
 import { getModelLabel } from '@/ai/models';
 import { ModelPickerModal } from '@/components/Pickers';
+import { SquashToggle } from '@/components/motion/SquashToggle';
+import { HoldToConfirmButton } from '@/components/motion/HoldToConfirmButton';
+import { useIsland } from '@/components/motion/DynamicIslandToast';
 
 export default function SettingsScreen() {
   const {
@@ -42,6 +44,7 @@ export default function SettingsScreen() {
     setExtremeModel,
     refreshKeyStatus,
   } = useApp();
+  const { showIsland } = useIsland();
 
   const [keys, setKeys] = useState<Partial<Record<ApiKeyProvider, string>>>({});
   const [drafts, setDrafts] = useState<Partial<Record<ApiKeyProvider, string>>>({});
@@ -88,6 +91,12 @@ export default function SettingsScreen() {
       await setApiKey(provider, val);
       setKeys((prev) => ({ ...prev, [provider]: val }));
       setTestMessages((prev) => ({ ...prev, [provider]: { ok: true, msg: 'Saved in SecureStore.' } }));
+      showIsland({
+        title: 'API Key Saved',
+        subtitle: `${provider} encrypted on-device`,
+        icon: 'shield-checkmark',
+        tone: 'success',
+      });
     }
     await refreshKeyStatus();
   };
@@ -102,18 +111,14 @@ export default function SettingsScreen() {
     }
   };
 
-  const handleClearHistory = () => {
-    Alert.alert('Clear All History', 'Delete all chats and messages from local SQLite?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Clear All',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteAllChats();
-          Alert.alert('Done', 'All local chat history deleted.');
-        },
-      },
-    ]);
+  const handleClearHistory = async () => {
+    await deleteAllChats();
+    showIsland({
+      title: 'History Cleared',
+      subtitle: 'All local SQLite chats removed',
+      icon: 'trash',
+      tone: 'danger',
+    });
   };
 
   return (
@@ -127,7 +132,7 @@ export default function SettingsScreen() {
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={styles.prefRow}>
           <Text style={[styles.prefLabel, { color: colors.text }]}>Dark Mode</Text>
-          <Switch
+          <SquashToggle
             value={themeMode === 'dark'}
             onValueChange={(v) => {
               void setThemeMode(v ? 'dark' : 'light');
@@ -162,7 +167,7 @@ export default function SettingsScreen() {
               Picks the best OpenRouter model per query automatically
             </Text>
           </View>
-          <Switch
+          <SquashToggle
             value={autoRouter}
             onValueChange={async (v) => {
               setAutoRouter(v);
@@ -178,7 +183,7 @@ export default function SettingsScreen() {
               Automatically recalls relevant local memories in every chat mode
             </Text>
           </View>
-          <Switch
+          <SquashToggle
             value={autoMemory}
             onValueChange={async (v) => {
               setAutoMemory(v);
@@ -204,7 +209,7 @@ export default function SettingsScreen() {
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, gap: 10 }]}>
         <View style={styles.prefRow}>
           <Text style={[styles.prefLabel, { color: colors.text }]}>Enable Instructions</Text>
-          <Switch
+          <SquashToggle
             value={ciEnabled}
             onValueChange={async (v) => {
               setCiEnabled(v);
@@ -345,12 +350,14 @@ export default function SettingsScreen() {
       {/* Danger Zone */}
       <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>LOCAL STORAGE (SQLITE)</Text>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Pressable onPress={handleClearHistory} style={styles.dangerBtn}>
-          <Ionicons name="trash-outline" size={16} color={colors.danger} />
-          <Text style={{ color: colors.danger, fontWeight: '700', fontSize: 13 }}>
-            Clear All Chat History
-          </Text>
-        </Pressable>
+        <HoldToConfirmButton
+          label="Hold 1s to Clear All Chat History"
+          holdingLabel="Keep holding to wipe…"
+          icon="trash-outline"
+          durationMs={1000}
+          variant="danger"
+          onConfirm={handleClearHistory}
+        />
       </View>
 
       <Text style={[styles.footerNote, { color: colors.textMuted }]}>
@@ -376,7 +383,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 14, paddingBottom: 40, gap: 10 },
+  content: { padding: 14, paddingBottom: 110, gap: 10 },
   sectionTitle: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, marginTop: 8, marginLeft: 4 },
   card: { borderRadius: 14, borderWidth: 1, padding: 14 },
   prefRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },

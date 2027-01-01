@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
   },
-  list: { paddingHorizontal: 14, gap: 10, paddingBottom: 24 },
+  list: { paddingHorizontal: 14, gap: 10, paddingBottom: 100 },
   empty: { alignItems: 'center', paddingTop: 48, gap: 10, paddingHorizontal: 32 },
   item: { padding: 14, borderRadius: 12, borderWidth: 1, gap: 10 },
   itemTitle: { fontSize: 15, fontWeight: '700' },

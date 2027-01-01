@@ -5,11 +5,11 @@ import {
   FlatList,
   Pressable,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SquashToggle } from '@/components/motion/SquashToggle';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useApp } from '@/contexts/AppContext';
@@ -227,7 +227,7 @@ export default function McpServersScreen() {
                     {item.url}
                   </Text>
                 </View>
-                <Switch
+                <SquashToggle
                   value={item.is_enabled === 1}
                   onValueChange={async (v) => {
                     await toggleMcpServer(item.id, v);
@@ -304,7 +304,7 @@ export default function McpServersScreen() {
                             >
                               {t.name}
                             </Text>
-                            <Switch
+                            <SquashToggle
                               value={isToolEnabled}
                               onValueChange={(v) => {
                                 void handleToggleTool(item, t.name, v);

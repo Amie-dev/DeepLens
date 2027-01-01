@@ -52,6 +52,10 @@ import { MarkdownView } from './MarkdownView';
 import { ExtremeProgress } from './ExtremeProgress';
 import { RichToolCard } from './RichToolCards';
 import { ModelPickerModal, ModePickerModal } from './Pickers';
+import { ProgressiveBlurHeader } from './motion/ProgressiveBlurHeader';
+import { MomentumDeck } from './motion/MomentumDeck';
+import { OriginMenu, type OriginRect } from './motion/OriginMenu';
+import { useIsland } from './motion/DynamicIslandToast';
 
 interface UIMessage {
   id: string;
@@ -88,6 +92,7 @@ export function ChatScreen({
   const { colors, defaultModel, extremeModel, hasOpenRouterKey, refreshKeyStatus } = useApp();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
+  const { showIsland } = useIsland();
 
   const [chatId, setChatId] = useState<string | null>(initialChatId ?? null);
   const [chatTitle, setChatTitle] = useState<string>('DeepLens');
@@ -106,6 +111,9 @@ export function ChatScreen({
   const [renameVisible, setRenameVisible] = useState(false);
   const [renameDraft, setRenameDraft] = useState('');
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOrigin, setMenuOrigin] = useState<OriginRect | null>(null);
+  const menuBtnRef = useRef<React.ComponentRef<typeof View>>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const listRef = useRef<FlatList<UIMessage>>(null);
@@ -417,6 +425,15 @@ export function ChatScreen({
             streamedText = event.text;
             updateAssistant({ content: streamedText });
           } else if (event.type === 'finish') {
+            if (activeMode === 'extreme') {
+              showIsland({
+                title: 'Research Complete',
+                subtitle: `${event.sources.length} sources synthesized`,
+                icon: 'flash',
+                tone: 'success',
+                durationMs: 3200,
+              });
+            }
             const finalParts: ChatMessagePart[] = [
               ...collectedParts,
               ...latestTools.map((tool): ChatMessagePart => ({ type: 'tool', tool })),
@@ -655,6 +672,9 @@ export function ChatScreen({
       behavior="padding"
       keyboardVerticalOffset={headerHeight}
     >
+      {/* Progressive blur overlay near top edge */}
+      <ProgressiveBlurHeader height={insets.top + 56} />
+
       {/* Header */}
       <View
         style={[
@@ -662,6 +682,7 @@ export function ChatScreen({
           {
             borderBottomColor: colors.borderSubtle,
             paddingTop: Math.max(10, insets.top + 6),
+            zIndex: 10,
           },
         ]}
       >
@@ -698,9 +719,19 @@ export function ChatScreen({
               {getModelLabel(model)}
             </Text>
           </Pressable>
-          <Pressable onPress={handleExportChat} style={styles.iconBtn}>
-            <Ionicons name="share-outline" size={20} color={messages.length > 0 ? colors.text : colors.textMuted} />
-          </Pressable>
+          <View ref={menuBtnRef} collapsable={false}>
+            <Pressable
+              onPress={() => {
+                menuBtnRef.current?.measureInWindow((x: number, y: number, width: number, height: number) => {
+                  setMenuOrigin({ x, y, width, height });
+                  setMenuOpen(true);
+                });
+              }}
+              style={styles.iconBtn}
+            >
+              <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
+            </Pressable>
+          </View>
           <Pressable onPress={handleNewChat} style={styles.iconBtn}>
             <Ionicons name="create-outline" size={20} color={colors.text} />
           </Pressable>
@@ -777,23 +808,12 @@ export function ChatScreen({
             })}
           </ScrollView>
 
-          <View style={styles.starterGrid}>
-            {STARTER_PROMPTS.map((s) => (
-              <Pressable
-                key={s.label}
-                onPress={() => {
-                  void handleSend(s.query, s.mode);
-                }}
-                style={[
-                  styles.starterCard,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                <Text style={[styles.starterLabel, { color: colors.textMuted }]}>{s.label}</Text>
-                <Text style={[styles.starterQuery, { color: colors.text }]}>{s.query}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <MomentumDeck
+            items={STARTER_PROMPTS}
+            onSelect={(s) => {
+              void handleSend(s.query, s.mode as SearchModeId);
+            }}
+          />
         </ScrollView>
       ) : (
         <FlatList
@@ -818,7 +838,11 @@ export function ChatScreen({
             backgroundColor: colors.background,
             borderTopColor: colors.borderSubtle,
             paddingBottom:
-              keyboardVisible || !initialChatId ? 8 : Math.max(8, insets.bottom),
+              keyboardVisible
+                ? 8
+                : initialChatId
+                  ? Math.max(8, insets.bottom)
+                  : Math.max(82, insets.bottom + 76),
           },
         ]}
       >
@@ -974,6 +998,64 @@ export function ChatScreen({
         </View>
       </View>
 
+      <OriginMenu
+        visible={menuOpen}
+        origin={menuOrigin}
+        onClose={() => setMenuOpen(false)}
+      >
+        <Pressable
+          onPress={() => {
+            setMenuOpen(false);
+            setShowModelPicker(true);
+          }}
+          style={styles.menuRow}
+        >
+          <Ionicons name="sparkles-outline" size={18} color={colors.text} />
+          <Text style={[styles.menuText, { color: colors.text }]}>Switch Model</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            setMenuOpen(false);
+            setShowModePicker(true);
+          }}
+          style={styles.menuRow}
+        >
+          <Ionicons name="compass-outline" size={18} color={colors.text} />
+          <Text style={[styles.menuText, { color: colors.text }]}>Search Mode</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            setMenuOpen(false);
+            void handleExportChat().then(() => {
+              if (messages.length > 0) {
+                showIsland({
+                  title: 'Chat Exported',
+                  subtitle: chatTitle,
+                  icon: 'share-outline',
+                  tone: 'info',
+                });
+              }
+            });
+          }}
+          style={styles.menuRow}
+        >
+          <Ionicons name="share-outline" size={18} color={colors.text} />
+          <Text style={[styles.menuText, { color: colors.text }]}>Export Markdown</Text>
+        </Pressable>
+        {chatId && (
+          <Pressable
+            onPress={() => {
+              setMenuOpen(false);
+              setRenameDraft(chatTitle);
+              setRenameVisible(true);
+            }}
+            style={styles.menuRow}
+          >
+            <Ionicons name="pencil-outline" size={18} color={colors.text} />
+            <Text style={[styles.menuText, { color: colors.text }]}>Rename Chat</Text>
+          </Pressable>
+        )}
+      </OriginMenu>
       <ModePickerModal
         visible={showModePicker}
         selected={mode}
@@ -1168,4 +1250,13 @@ const styles = StyleSheet.create({
     maxWidth: 180,
   },
   sendBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 10,
+  },
+  menuText: { fontSize: 14, fontWeight: '600' },
 });
